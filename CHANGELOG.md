@@ -26,6 +26,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   is in order. `n_periods` counts distinct times, so `"1"` and `"1.0"` are
   one period, and fewer than `min_periods` is an error where it used to give
   a NaN slope. An infinite time or value is dropped like a missing one.
+  Times are fit as 64-bit floats, so integer times beyond 2**53 (such as
+  nanosecond epochs) can merge, and values near the float limit can overflow.
 - A slope of exactly zero was reported as `"decreasing"`; it is now
   `"no trend"`.
 - `statqa analyze --analyses temporal` exported a refused trend, such as one

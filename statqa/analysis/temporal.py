@@ -41,11 +41,14 @@ def _time_axis(time: pd.Series, as_dates: bool) -> tuple[np.ndarray, str]:
         numbers = pd.to_numeric(time, errors="coerce")
         if numbers.notna().all():
             return numbers.to_numpy(dtype=float), f"per unit of {time.name}"
-    # A string of digits is a date in a date variable, not nanoseconds.
-    text = time if pd.api.types.is_datetime64_any_dtype(time) else time.astype(str)
+    if pd.api.types.is_numeric_dtype(time):
+        # A number in a date variable is a compact date such as 20240131, not
+        # nanoseconds. read_csv makes it a float when the column has a blank,
+        # so go through integers to drop the ".0".
+        time = time.astype("Int64").astype(str)
     # utc=True puts offsets that differ, as across a daylight saving change,
     # on one clock.
-    stamps = pd.to_datetime(text, utc=True)
+    stamps = pd.to_datetime(time, utc=True)
     days = (stamps - stamps.min()) / pd.Timedelta(days=1)
     return days.to_numpy(dtype=float), "per day"
 
@@ -88,15 +91,17 @@ class TemporalAnalyzer:
         subset = self._clean_data(subset, time_var, value_var)
         subset = subset.dropna()
 
+        # An infinite value has no place on a line; drop it like NaN, before
+        # its row's time is read.
+        values = pd.to_numeric(subset[value_var.name], errors="coerce")
+        subset = subset[~np.isinf(values.to_numpy(dtype=float))]
+
         # Order, count and fit on the times as numbers, never on their text:
         # "10" sorts before "2", and "1" and "1.0" are one period.
         axis, slope_unit = _time_axis(
             subset[time_var.name], time_var.var_type == VariableType.DATETIME
         )
-        # An infinite time or value has no place on a line; drop it like NaN.
-        finite = np.isfinite(axis) & np.isfinite(
-            subset[value_var.name].to_numpy(dtype=float)
-        )
+        finite = np.isfinite(axis)
         subset, axis = subset[finite], axis[finite]
 
         # A period is a distinct time, not a row: a survey wave has many rows.

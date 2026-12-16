@@ -1,5 +1,7 @@
 """Tests for temporal analysis."""
 
+from datetime import UTC, datetime
+
 import numpy as np
 import pandas as pd
 import pytest
@@ -198,6 +200,33 @@ class TestTrend:
         assert result["linear_trend"]["slope"] == pytest.approx(1.0)
         assert result["linear_trend"]["slope_unit"] == "per day"
 
+    def test_compact_dates_read_from_a_csv_with_a_blank(self, value_var):
+        # read_csv makes 20240131 a float when the column has a missing value.
+        date_var = Variable(name="d", label="Date", var_type=VariableType.DATETIME)
+        data = pd.DataFrame(
+            {
+                "d": [20240131.0, 20240201.0, 20240202.0, np.nan],
+                "v": [1.0, 2.0, 3.0, 4.0],
+            }
+        )
+
+        result = TemporalAnalyzer().analyze_trend(data, date_var, value_var)
+
+        assert result["linear_trend"]["slope"] == pytest.approx(1.0)
+
+    def test_datetime_objects_with_mixed_precision(self, value_var):
+        date_var = Variable(name="d", label="Date", var_type=VariableType.DATETIME)
+        times = [
+            datetime(2024, 1, 1, tzinfo=UTC),
+            datetime(2024, 1, 2, microsecond=1000, tzinfo=UTC),
+            datetime(2024, 1, 3, tzinfo=UTC),
+        ]
+        data = pd.DataFrame({"d": pd.Series(times, dtype=object), "v": [1.0, 2.0, 3.0]})
+
+        result = TemporalAnalyzer().analyze_trend(data, date_var, value_var)
+
+        assert result["linear_trend"]["slope"] == pytest.approx(1.0)
+
     def test_one_time_written_three_ways_is_one_period(self, year_var, value_var):
         data = pd.DataFrame({"year": ["1", "01", "1.0"], "v": [1.0, 2.0, 3.0]})
 
@@ -243,7 +272,10 @@ class TestTrend:
         assert result["linear_trend"]["slope"] == pytest.approx(1.0)
 
     def test_non_finite_values_are_dropped_like_missing_ones(self, year_var, value_var):
-        data = pd.DataFrame({"year": [1, 2, 3, 4], "v": [1.0, 2.0, 3.0, np.inf]})
+        # The infinite value's row is the only one whose time is not a number.
+        data = pd.DataFrame(
+            {"year": ["1", "2", "3", "2004-01-01"], "v": [1.0, 2.0, 3.0, np.inf]}
+        )
 
         result = TemporalAnalyzer().analyze_trend(data, year_var, value_var)
 
