@@ -12,6 +12,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Split test dependencies into the canonical `test` group so shared CI can
   validate the built wheel without reinstalling the source checkout.
 
+### Fixed
+
+- The linear trend in `TemporalAnalyzer.analyze_trend` fit the value against
+  row position and ignored the time column. With 500 survey respondents per
+  wave, a rise of 1 per year came out as 0.014. The slope is now per unit of a
+  numeric time variable, or per day for dates, and `slope_unit` says which.
+
 ## [0.4.0] - 2026-08-03
 
 ### Fixed

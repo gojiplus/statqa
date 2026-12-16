@@ -86,6 +86,47 @@ class TestTrend:
 
         assert result["linear_trend"]["slope"] > 0
 
+    def test_slope_is_per_year_with_many_rows_per_year(self, year_var, value_var):
+        # Survey waves: 500 respondents in each of two years ten years apart,
+        # with the mean rising by 10, so the trend is 1 per year. Fitting
+        # against row position would report about 10 / 500 per row instead.
+        rng = np.random.default_rng(0)
+        data = pd.DataFrame(
+            {
+                "year": np.repeat([2000, 2005, 2010], 500),
+                "v": np.concatenate(
+                    [rng.normal(m, 5, 500) for m in (50.0, 55.0, 60.0)]
+                ),
+            }
+        )
+
+        result = TemporalAnalyzer().analyze_trend(data, year_var, value_var)
+
+        assert result["linear_trend"]["slope"] == pytest.approx(1.0, abs=0.05)
+        assert result["linear_trend"]["slope_unit"] == "per unit of year"
+
+    def test_slope_respects_uneven_spacing(self, year_var, value_var):
+        years = [2000, 2001, 2002, 2010, 2020]
+        data = pd.DataFrame({"year": years, "v": [3.0 * (y - 2000) for y in years]})
+
+        result = TemporalAnalyzer().analyze_trend(data, year_var, value_var)
+
+        assert result["linear_trend"]["slope"] == pytest.approx(3.0)
+
+    def test_dated_series_reports_slope_per_day(self, value_var):
+        date_var = Variable(name="d", label="Date", var_type=VariableType.DATETIME)
+        data = pd.DataFrame(
+            {
+                "d": pd.date_range("2020-01-01", periods=10, freq="7D").astype(str),
+                "v": [0.7 * i for i in range(10)],
+            }
+        )
+
+        result = TemporalAnalyzer().analyze_trend(data, date_var, value_var)
+
+        assert result["linear_trend"]["slope"] == pytest.approx(0.1)
+        assert result["linear_trend"]["slope_unit"] == "per day"
+
     def test_flat_series_has_no_significant_trend(self, year_var, value_var):
         data = pd.DataFrame({"year": range(2000, 2024), "v": [5.0] * 24})
 
