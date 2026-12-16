@@ -15,26 +15,37 @@ import numpy as np
 import pandas as pd
 from scipy import stats
 
-from statqa.metadata.schema import Variable
+from statqa.metadata.schema import Variable, VariableType
 from statqa.utils.cleaning import blank_missing_codes_frame
 from statqa.utils.stats import mann_kendall_trend
 
 
-def _time_axis(time: pd.Series) -> tuple[np.ndarray, str]:
+def _time_axis(time: pd.Series, as_dates: bool) -> tuple[np.ndarray, str]:
     """Return the time values as numbers, and the unit a slope is per.
 
-    A non-numeric column that does not parse as dates raises ``ValueError``
-    from ``pd.to_datetime``.
+    A date variable is parsed as dates even when its values look like numbers
+    (``20240131``). Otherwise a column whose every value parses as a number,
+    including numbers stored as strings or objects, is numeric, and anything
+    else is parsed as dates. A column that does not parse raises
+    ``ValueError`` from ``pd.to_datetime``.
 
     Args:
         time: The time column.
+        as_dates: Whether the variable is declared a date.
 
     Returns:
         The time values as floats, and a description of the slope's unit.
     """
-    if pd.api.types.is_numeric_dtype(time):
-        return time.to_numpy(dtype=float), f"per unit of {time.name}"
-    stamps = pd.to_datetime(time)
+    if not as_dates and not pd.api.types.is_datetime64_any_dtype(time):
+        # pd.to_datetime would read an integer as nanoseconds since 1970.
+        numbers = pd.to_numeric(time, errors="coerce")
+        if numbers.notna().all():
+            return numbers.to_numpy(dtype=float), f"per unit of {time.name}"
+    # A string of digits is a date in a date variable, not nanoseconds.
+    text = time if pd.api.types.is_datetime64_any_dtype(time) else time.astype(str)
+    # utc=True puts offsets that differ, as across a daylight saving change,
+    # on one clock.
+    stamps = pd.to_datetime(text, utc=True)
     days = (stamps - stamps.min()) / pd.Timedelta(days=1)
     return days.to_numpy(dtype=float), "per day"
 
@@ -77,20 +88,33 @@ class TemporalAnalyzer:
         subset = self._clean_data(subset, time_var, value_var)
         subset = subset.dropna()
 
-        if len(subset) < self.min_periods:
+        # Order, count and fit on the times as numbers, never on their text:
+        # "10" sorts before "2", and "1" and "1.0" are one period.
+        axis, slope_unit = _time_axis(
+            subset[time_var.name], time_var.var_type == VariableType.DATETIME
+        )
+        # An infinite time or value has no place on a line; drop it like NaN.
+        finite = np.isfinite(axis) & np.isfinite(
+            subset[value_var.name].to_numpy(dtype=float)
+        )
+        subset, axis = subset[finite], axis[finite]
+
+        # A period is a distinct time, not a row: a survey wave has many rows.
+        n_periods = len(np.unique(axis))
+        if n_periods < self.min_periods:
             return {"error": "Insufficient time periods"}
 
-        # Sort by time
-        subset = subset.sort_values(time_var.name)
+        order = np.argsort(axis, kind="stable")
+        subset, axis = subset.iloc[order], axis[order]
 
         result: dict[str, Any] = {
             "analysis_type": "temporal_trend",
             "time_variable": time_var.name,
             "value_variable": value_var.name,
-            "n_periods": len(subset),
+            "n_periods": n_periods,
             "time_range": {
-                "start": str(subset[time_var.name].min()),
-                "end": str(subset[time_var.name].max()),
+                "start": str(subset[time_var.name].iloc[0]),
+                "end": str(subset[time_var.name].iloc[-1]),
             },
         }
 
@@ -100,7 +124,7 @@ class TemporalAnalyzer:
 
         # Linear trend
         if value_var.is_numeric():
-            linear_trend = self._linear_trend(subset, time_var.name, value_var.name)
+            linear_trend = self._linear_trend(axis, subset[value_var.name], slope_unit)
             result["linear_trend"] = linear_trend
 
         # Descriptive change metrics
@@ -260,7 +284,7 @@ class TemporalAnalyzer:
         return blank_missing_codes_frame(data, variables)
 
     def _linear_trend(
-        self, data: pd.DataFrame, time_col: str, value_col: str
+        self, time: np.ndarray, value: pd.Series, slope_unit: str
     ) -> dict[str, Any]:
         """Fit a line of the value against the time values themselves.
 
@@ -268,24 +292,25 @@ class TemporalAnalyzer:
         periods can be unevenly spaced. The slope is per unit of a numeric time
         variable, or per day for dates.
         """
-        time_numeric, slope_unit = _time_axis(data[time_col])
-        values = data[value_col].to_numpy(dtype=float)
-
-        # Linear regression
-        fit = stats.linregress(time_numeric, values)
+        fit = stats.linregress(time, value.to_numpy(dtype=float))
         slope = float(fit.slope)
-        r_value = float(fit.rvalue)
         p_value = float(fit.pvalue)
+        if slope > 0:
+            direction = "increasing"
+        elif slope < 0:
+            direction = "decreasing"
+        else:
+            direction = "no trend"
 
         return {
             "slope": slope,
             "slope_unit": slope_unit,
             "intercept": float(fit.intercept),
-            "r_squared": r_value**2,
+            "r_squared": float(fit.rvalue) ** 2,
             "p_value": p_value,
             "std_error": float(fit.stderr),
             "significant": bool(p_value < self.alpha),
-            "direction": "increasing" if slope > 0 else "decreasing",
+            "direction": direction,
         }
 
     def year_over_year_change(

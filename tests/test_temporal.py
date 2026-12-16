@@ -141,6 +141,126 @@ class TestTrend:
 
         assert "error" in result
 
+    def test_many_rows_in_too_few_periods_returns_error(self, year_var, value_var):
+        # Three rows, one year: there is no time variation to fit a slope on.
+        data = pd.DataFrame({"year": [2000, 2000, 2000], "v": [1.0, 2.0, 3.0]})
+
+        result = TemporalAnalyzer().analyze_trend(data, year_var, value_var)
+
+        assert result == {"error": "Insufficient time periods"}
+
+    def test_n_periods_counts_distinct_times(self, year_var, value_var):
+        data = pd.DataFrame({"year": np.repeat([2000, 2001, 2002], 4), "v": range(12)})
+
+        result = TemporalAnalyzer().analyze_trend(data, year_var, value_var)
+
+        assert result["n_periods"] == 3
+
+    def test_years_stored_as_objects_are_numbers_not_dates(self, year_var, value_var):
+        # pandas reads integers as nanoseconds since 1970 if asked for dates.
+        data = pd.DataFrame(
+            {"year": pd.Series([2000, 2001, 2002], dtype=object), "v": [1.0, 2.0, 3.0]}
+        )
+
+        result = TemporalAnalyzer().analyze_trend(data, year_var, value_var)
+
+        assert result["linear_trend"]["slope"] == pytest.approx(1.0)
+        assert result["linear_trend"]["slope_unit"] == "per unit of year"
+
+    def test_timestamps_with_different_utc_offsets(self, value_var):
+        # A daylight saving change gives one series two offsets.
+        date_var = Variable(name="d", label="Date", var_type=VariableType.DATETIME)
+        data = pd.DataFrame(
+            {
+                "d": [
+                    "2024-01-01T12:00:00-05:00",
+                    "2024-01-11T12:00:00-05:00",
+                    "2024-05-01T12:00:00-04:00",
+                ],
+                "v": [0.0, 10.0, 121.0 - 1 / 24],
+            }
+        )
+
+        result = TemporalAnalyzer().analyze_trend(data, date_var, value_var)
+
+        assert result["linear_trend"]["slope"] == pytest.approx(1.0)
+        assert result["linear_trend"]["slope_unit"] == "per day"
+
+    def test_compact_dates_are_dates_when_the_variable_says_so(self, value_var):
+        # As numbers, 20240131 -> 20240201 is a step of 70, not one day.
+        date_var = Variable(name="d", label="Date", var_type=VariableType.DATETIME)
+        data = pd.DataFrame(
+            {"d": ["20240131", "20240201", "20240202"], "v": [1.0, 2.0, 3.0]}
+        )
+
+        result = TemporalAnalyzer().analyze_trend(data, date_var, value_var)
+
+        assert result["linear_trend"]["slope"] == pytest.approx(1.0)
+        assert result["linear_trend"]["slope_unit"] == "per day"
+
+    def test_one_time_written_three_ways_is_one_period(self, year_var, value_var):
+        data = pd.DataFrame({"year": ["1", "01", "1.0"], "v": [1.0, 2.0, 3.0]})
+
+        result = TemporalAnalyzer().analyze_trend(data, year_var, value_var)
+
+        assert result == {"error": "Insufficient time periods"}
+
+    def test_rows_are_ordered_by_time_not_by_text(self, year_var, value_var):
+        # As text, "10" sorts before "2", which reversed first and last.
+        data = pd.DataFrame({"year": ["1", "10", "2"], "v": [1.0, 3.0, 2.0]})
+
+        result = TemporalAnalyzer().analyze_trend(data, year_var, value_var)
+
+        assert result["time_range"] == {"start": "1", "end": "10"}
+        assert result["change_metrics"]["absolute_change"] == 2.0
+        assert result["mann_kendall"]["tau"] == pytest.approx(1.0)
+
+    def test_rows_are_ordered_by_instant_across_an_offset_change(self, value_var):
+        # 01:45 EDT comes before 01:15 EST on the day clocks go back.
+        date_var = Variable(name="d", label="Date", var_type=VariableType.DATETIME)
+        data = pd.DataFrame(
+            {
+                "d": [
+                    "2024-11-03T01:45:00-04:00",
+                    "2024-11-03T01:15:00-05:00",
+                    "2024-11-03T01:30:00-05:00",
+                ],
+                "v": [1.0, 2.0, 3.0],
+            }
+        )
+
+        result = TemporalAnalyzer().analyze_trend(data, date_var, value_var)
+
+        assert result["change_metrics"]["absolute_change"] == 2.0
+        assert result["linear_trend"]["slope"] > 0
+
+    def test_non_finite_times_are_dropped_like_missing_ones(self, year_var, value_var):
+        data = pd.DataFrame({"year": ["1", "2", "3", "inf"], "v": [1.0, 2.0, 3.0, 4.0]})
+
+        result = TemporalAnalyzer().analyze_trend(data, year_var, value_var)
+
+        assert result["n_periods"] == 3
+        assert result["linear_trend"]["slope"] == pytest.approx(1.0)
+
+    def test_non_finite_values_are_dropped_like_missing_ones(self, year_var, value_var):
+        data = pd.DataFrame({"year": [1, 2, 3, 4], "v": [1.0, 2.0, 3.0, np.inf]})
+
+        result = TemporalAnalyzer().analyze_trend(data, year_var, value_var)
+
+        assert result["n_periods"] == 3
+        assert result["linear_trend"]["slope"] == pytest.approx(1.0)
+
+    def test_a_zero_slope_has_no_direction(self, year_var, value_var):
+        # Every year averages 2, so the fitted slope is exactly zero.
+        data = pd.DataFrame(
+            {"year": np.repeat([2000, 2001, 2002], 2), "v": [1.0, 3.0] * 3}
+        )
+
+        result = TemporalAnalyzer().analyze_trend(data, year_var, value_var)
+
+        assert result["linear_trend"]["slope"] == 0.0
+        assert result["linear_trend"]["direction"] == "no trend"
+
 
 class TestGroupedTrend:
     def test_reports_each_group(self, year_var, value_var):
