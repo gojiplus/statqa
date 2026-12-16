@@ -413,7 +413,9 @@ class TestAnalysisSelection:
         assert len(temporal) == 1
         trend = temporal[0]
         assert trend["mann_kendall"]["trend"] == "increasing"
-        assert trend["linear_trend"]["slope"] == pytest.approx(0.4, abs=0.05)
+        # 0.4 per weekly observation is 0.4 / 7 per day.
+        assert trend["linear_trend"]["slope"] == pytest.approx(0.4 / 7, abs=0.05 / 7)
+        assert trend["linear_trend"]["slope_unit"] == "per day"
 
     def test_a_dataset_with_no_time_variable_says_so(
         self, dataset, codebook_json, tmp_path

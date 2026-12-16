@@ -20,6 +20,25 @@ from statqa.utils.cleaning import blank_missing_codes_frame
 from statqa.utils.stats import mann_kendall_trend
 
 
+def _time_axis(time: pd.Series) -> tuple[np.ndarray, str]:
+    """Return the time values as numbers, and the unit a slope is per.
+
+    A non-numeric column that does not parse as dates raises ``ValueError``
+    from ``pd.to_datetime``.
+
+    Args:
+        time: The time column.
+
+    Returns:
+        The time values as floats, and a description of the slope's unit.
+    """
+    if pd.api.types.is_numeric_dtype(time):
+        return time.to_numpy(dtype=float), f"per unit of {time.name}"
+    stamps = pd.to_datetime(time)
+    days = (stamps - stamps.min()) / pd.Timedelta(days=1)
+    return days.to_numpy(dtype=float), "per day"
+
+
 class TemporalAnalyzer:
     """Analyzer for temporal patterns and trends."""
 
@@ -241,11 +260,15 @@ class TemporalAnalyzer:
         return blank_missing_codes_frame(data, variables)
 
     def _linear_trend(
-        self, data: pd.DataFrame, _time_col: str, value_col: str
+        self, data: pd.DataFrame, time_col: str, value_col: str
     ) -> dict[str, Any]:
-        """Fit linear trend and return statistics."""
-        # Create numeric time index
-        time_numeric = np.arange(len(data))
+        """Fit a line of the value against the time values themselves.
+
+        Row position is not time: survey waves put many rows in one year, and
+        periods can be unevenly spaced. The slope is per unit of a numeric time
+        variable, or per day for dates.
+        """
+        time_numeric, slope_unit = _time_axis(data[time_col])
         values = data[value_col].to_numpy(dtype=float)
 
         # Linear regression
@@ -256,6 +279,7 @@ class TemporalAnalyzer:
 
         return {
             "slope": slope,
+            "slope_unit": slope_unit,
             "intercept": float(fit.intercept),
             "r_squared": r_value**2,
             "p_value": p_value,
