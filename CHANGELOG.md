@@ -18,6 +18,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   row position and ignored the time column. With 500 survey respondents per
   wave, a rise of 1 per year came out as 0.014. The slope is now per unit of a
   numeric time variable, or per day for dates, and `slope_unit` says which.
+- `analyze_trend` ordered, counted and fit times by their text. It now
+  converts them first: a date variable as dates, even `20240131`; other
+  columns as numbers when every value is one, including `"2001"` stored as
+  text, and as dates otherwise, on one UTC clock. Rows are sorted by that
+  value, so `"10"` follows `"2"` and the hour repeated when clocks go back
+  is in order. `n_periods` counts distinct times, so `"1"` and `"1.0"` are
+  one period, and fewer than `min_periods` is an error where it used to give
+  a NaN slope. An infinite time or value is dropped like a missing one.
+  Times are fit as 64-bit floats, so integer times beyond 2**53 (such as
+  nanosecond epochs) can merge, and values near the float limit can overflow.
+- A slope of exactly zero was reported as `"decreasing"`; it is now
+  `"no trend"`.
+- `statqa analyze --analyses temporal` exported a refused trend, such as one
+  with too few periods, as an insight and counted it as completed. It is now
+  reported as skipped.
 
 ## [0.4.0] - 2026-08-03
 

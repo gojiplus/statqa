@@ -417,6 +417,52 @@ class TestAnalysisSelection:
         assert trend["linear_trend"]["slope"] == pytest.approx(0.4 / 7, abs=0.05 / 7)
         assert trend["linear_trend"]["slope_unit"] == "per day"
 
+    def test_a_refused_trend_is_skipped_not_exported(self, tmp_path):
+        # Two dates are fewer than the three periods a trend needs.
+        data = tmp_path / "data.csv"
+        pd.DataFrame(
+            {
+                "day": ["2024-01-01", "2024-01-01", "2024-01-02"],
+                "score": [1.0, 2.0, 3.0],
+            }
+        ).to_csv(data, index=False)
+        codebook = tmp_path / "codebook.json"
+        codebook.write_text(
+            json.dumps(
+                {
+                    "name": "short",
+                    "variables": {
+                        "day": {"name": "day", "label": "Day", "var_type": "datetime"},
+                        "score": {
+                            "name": "score",
+                            "label": "Score",
+                            "var_type": "numeric_continuous",
+                        },
+                    },
+                }
+            )
+        )
+        out = tmp_path / "results"
+
+        result = runner.invoke(
+            app,
+            [
+                "analyze",
+                str(data),
+                str(codebook),
+                "--output-dir",
+                str(out),
+                "--analyses",
+                "temporal",
+                "--no-plots",
+            ],
+        )
+
+        assert result.exit_code == 0, result.stdout
+        assert json.loads((out / "temporal.json").read_text()) == []
+        assert "Skipped score over day" in result.stdout
+        assert "Completed 0 temporal analyses" in result.stdout
+
     def test_a_dataset_with_no_time_variable_says_so(
         self, dataset, codebook_json, tmp_path
     ):

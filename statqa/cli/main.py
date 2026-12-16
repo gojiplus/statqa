@@ -331,6 +331,12 @@ def _run_temporal(
                 f"[yellow]Skipped {value_name} over {time_name}:[/yellow] {exc}"
             )
             continue
+        if "error" in result:
+            console.print(
+                f"[yellow]Skipped {value_name} over {time_name}:[/yellow] "
+                f"{result['error']}"
+            )
+            continue
         result["formatted_insight"] = formatter.format_temporal(result)
         results.append(result)
 
