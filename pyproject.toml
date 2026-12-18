@@ -4,7 +4,7 @@ build-backend = "uv_build"
 
 [project]
 name = "statqa"
-description = "Automatically extract structured facts, insights, and Q/A pairs from tabular datasets"
+description = "Turn a table into plain-language statistical facts and Q&A pairs with provenance, for RAG and LLM training data"
 readme = "README.md"
 requires-python = ">=3.13"
 license = "MIT"
@@ -72,6 +72,7 @@ Homepage = "https://github.com/gojiplus/statqa"
 Documentation = "https://gojiplus.github.io/statqa"
 Repository = "https://github.com/gojiplus/statqa"
 "Bug Tracker" = "https://github.com/gojiplus/statqa/issues"
+Changelog = "https://github.com/gojiplus/statqa/blob/main/CHANGELOG.md"
 
 [project.scripts]
 statqa = "statqa.cli.main:app"
