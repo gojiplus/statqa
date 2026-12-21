@@ -1,5 +1,5 @@
 <!-- py-canon:title:start -->
-# StatQA: Extract Multimodal Stats Q/A from Tables With Provenance
+# statqa: extract multimodal stats Q/A from tables with provenance
 <!-- py-canon:title:end -->
 
 [![PyPI version](https://img.shields.io/pypi/v/statqa.svg)](https://pypi.org/project/statqa/)
