@@ -45,14 +45,14 @@ dependencies = [
     "pydantic>=2.8.0",
     "typer>=0.26.0",
     "rich>=13.8.0",
-    "linkify-it-py>=2.0.3",
+    "linkify-it-py>=2.2.1",
 ]
 version = "0.3.0"
 
 [project.optional-dependencies]
 llm = [
-    "openai>=1.3.8",
-    "anthropic>=2.3",
+    "openai>=3.69.0",
+    "anthropic>=2.20.0",
 ]
 pdf = [
     "pdfplumber>=0.10.1",
@@ -208,7 +208,7 @@ docs = ["sphinx>=8", "furo", "myst-parser", "sphinx-copybutton", "py-canon @ git
 # anthropic (the llm extra) requires. Whichever installs second wins, so the two
 # cannot share an environment. Run it isolated instead: uvx pydoclint statqa/
 dev = [
-    "ruff>=0.14",
+    "ruff>=0.17.7",
     "pyright>=1.1.390",
     { include-group = "test" },
     "ipython>=8.12.0",
@@ -218,7 +218,7 @@ dev = [
     "pre-commit>=4",
 ]
 test = [
-    "anthropic>=2.3",
+    "anthropic>=2.20.0",
     "httpx2>=2.14",
     "pytest>=8",
     "pytest-cov>=4.1.0",
