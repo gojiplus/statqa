@@ -385,6 +385,11 @@ statqa pipeline data.csv codebook.csv --output-dir output/ --enrich --qa --plots
 - **Categorical × Categorical**: Chi-square, Cramér's V
 - **Categorical × Numeric**: t-tests, ANOVA, Cohen's d
 
+If either paired column is constant, contains infinities, or triggers SciPy’s
+near-constant warning, the result includes `error` and the number of pairs `n`.
+StatQA skips both correlation summaries in these cases. The prose omits direction when the
+displayed correlation rounds to zero. The numeric result keeps its full precision.
+
 ### Temporal Analysis
 - Trend detection: Mann-Kendall test, linear regression
 - Change point detection
@@ -469,7 +474,7 @@ Contributions are welcome! Please:
 6. Push (`git push origin feature/amazing-feature`)
 7. Open a Pull Request
 
-See [CONTRIBUTING.md](CONTRIBUTING.md) for detailed guidelines.
+See the [contributing guide](docs/contributing.rst) for details.
 
 ## 📄 License
 

@@ -7,6 +7,8 @@ import pandas as pd
 import pytest
 
 from statqa.analysis.bivariate import BivariateAnalyzer
+from statqa.interpretation.formatter import InsightFormatter
+from statqa.utils.stats import correlation_strength
 from tests.factories import categorical_var as cat
 from tests.factories import numeric_var as num
 
@@ -170,10 +172,11 @@ class TestInterpretationHelpers:
             (0.4, "moderate"),
             (0.6, "strong"),
             (0.8, "very strong"),
+            (np.nan, "undefined"),
         ],
     )
-    def test_correlation_strength_labels(self, analyzer, r, expected):
-        assert analyzer._interpret_correlation(r) == expected
+    def test_correlation_strength_labels(self, r, expected):
+        assert correlation_strength(r) == expected
 
     @pytest.mark.parametrize(
         ("d", "expected"),
@@ -219,3 +222,64 @@ class TestPerfectCorrelation:
 
     def test_result_is_valid_json(self, perfect):
         assert "Infinity" not in json.dumps(perfect)
+
+
+class TestCorrelationProse:
+    @pytest.mark.parametrize("constant", ["x", "y"])
+    def test_constant_after_pairwise_cleaning(self, analyzer, constant):
+        frame = pd.DataFrame({"x": range(42), "y": range(42)})
+        frame[constant] = [1] * 40 + [2, 3]
+        other = "x" if constant == "y" else "y"
+        var = {constant: num(constant), other: num(other, missing_values=[40, 41])}
+
+        result = analyzer.analyze(frame, var["x"], var["y"])
+        assert result["n"] == 40
+        assert not {"pearson", "spearman", "effect_size", "strength"} & result.keys()
+        json.dumps(result, allow_nan=False)
+        text = InsightFormatter().format_bivariate(result)
+        assert "undefined" in text
+        assert "N=40" in text
+        assert "negative" not in text
+        assert "significant" not in text
+
+    def test_zero_has_no_direction(self, analyzer):
+        frame = pd.DataFrame({"x": [-1, 1, -1, 1] * 10, "y": [-1, -1, 1, 1] * 10})
+        result = analyzer.analyze(frame, num("x"), num("y"))
+        # The exact covariance is zero. Different BLAS implementations can
+        # yield a tiny signed remainder when summing the normalized products.
+        assert result["pearson"]["r"] == pytest.approx(0, abs=np.finfo(float).eps)
+        assert result["pearson"]["p_value"] == pytest.approx(1)
+        text = InsightFormatter().format_bivariate(result)
+        assert "r=0.00" in text
+        assert "p=1.000" in text
+        assert "negative" not in text
+        assert "positive" not in text
+
+    @pytest.mark.parametrize("sign", [-1, 1])
+    def test_rounding_affects_prose_only(self, analyzer, sign):
+        x = np.array([-1, 1, -1, 1] * 10)
+        y = np.array([-1, -1, 1, 1] * 10) + sign * 0.001 * x
+        result = analyzer.analyze(pd.DataFrame({"x": x, "y": y}), num("x"), num("y"))
+        coarse = InsightFormatter(precision=2).format_bivariate(result)
+        fine = InsightFormatter(precision=4).format_bivariate(result)
+        assert "rounds to zero" in coarse
+        assert "r=0.00" in coarse
+        assert "negative" not in coarse
+        assert "positive" not in coarse
+        direction = "positive" if sign > 0 else "negative"
+        assert direction in fine
+        assert result["pearson"]["r"] == pytest.approx(sign * 0.001 / np.sqrt(1.000001))
+
+    def test_nonfinite_input(self, analyzer, linear_data):
+        linear_data.loc[0, "x"] = np.inf
+        result = analyzer.analyze(linear_data, num("x"), num("y"))
+        assert "error" in result
+        assert "strength" not in result
+        json.dumps(result, allow_nan=False)
+
+    def test_spearman_p_value_unavailable_with_two_pairs(self):
+        frame = pd.DataFrame({"x": [0, 1], "y": [2, 4]})
+        result = BivariateAnalyzer(min_sample_size=2).analyze(frame, num("x"), num("y"))
+        assert result["pearson"]["r"] == 1
+        assert "spearman" not in result
+        json.dumps(result, allow_nan=False)

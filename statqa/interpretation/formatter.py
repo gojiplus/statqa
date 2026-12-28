@@ -150,11 +150,24 @@ class InsightFormatter:
         n = result["n"]
         strength = result.get("strength", "")
 
-        direction = "positive" if r > 0 else "negative"
+        # Previously saved results may contain nonfinite values.
+        if r is None or p is None or not np.isfinite(r) or not np.isfinite(p):
+            return (
+                f"The Pearson correlation test for **{var1}** and **{var2}** "
+                f"is undefined (N={n:,})."
+            )
+
+        if r == 0:
+            description = "have zero Pearson correlation"
+        elif round(r, self.precision) == 0:
+            description = "have a Pearson correlation that rounds to zero"
+        else:
+            direction = "positive" if r > 0 else "negative"
+            description = f"show a {strength} {direction} correlation"
 
         text = (
-            f"**{var1}** and **{var2}** show a {strength} {direction} correlation "
-            f"(r={r:.{self.precision}f}, p={p:.3f}, N={n:,})"
+            f"**{var1}** and **{var2}** {description} "
+            f"(r={r:z.{self.precision}f}, p={p:.3f}, N={n:,})"
         )
 
         if result["pearson"]["significant"]:

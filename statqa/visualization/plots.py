@@ -19,6 +19,7 @@ from statqa.utils.cleaning import (
     blank_missing_codes,
     blank_missing_codes_frame,
 )
+from statqa.utils.stats import correlation_strength, pearson_test
 
 
 class PlotFactory:
@@ -158,9 +159,13 @@ class PlotFactory:
         subset = self._clean_dataframe(subset, [var1, var2])
         subset = subset.dropna()
 
+        correlation = None
         if var1.is_numeric() and var2.is_numeric():
             plot_type = "scatter"
-            self._plot_scatter(subset, var1, var2, ax)
+            test = pearson_test(subset[var1.name], subset[var2.name])
+            if test is not None:
+                correlation = test[0]
+            self._plot_scatter(subset, var1, var2, ax, fit_reg=correlation is not None)
         elif var1.is_categorical() and var2.is_numeric():
             plot_type = "boxplot"
             self._plot_boxplot(subset, var1, var2, ax)
@@ -175,7 +180,7 @@ class PlotFactory:
 
         if return_metadata:
             metadata = self._generate_bivariate_metadata(
-                subset, var1, var2, plot_type, output_path
+                subset, var1, var2, plot_type, output_path, correlation
             )
             return fig, metadata
 
@@ -309,10 +314,17 @@ class PlotFactory:
             ax.set_xticklabels(ax.get_xticklabels(), rotation=45, ha="right")
 
     def _plot_scatter(
-        self, data: pd.DataFrame, var1: Variable, var2: Variable, ax: Axes
+        self,
+        data: pd.DataFrame,
+        var1: Variable,
+        var2: Variable,
+        ax: Axes,
+        *,
+        fit_reg: bool,
     ) -> None:
-        """Plot scatter plot with regression line."""
+        """Plot points with a regression line when the variables vary."""
         sns.regplot(
+            fit_reg=fit_reg,
             x=var1.name,
             y=var2.name,
             data=data,
@@ -406,14 +418,19 @@ class PlotFactory:
         var2: Variable,
         plot_type: str,
         output_path: str | Path | None,
+        correlation: float | None,
     ) -> dict:
         """Generate metadata for bivariate plots."""
         metadata = {
             "plot_type": plot_type,
-            "caption": self._generate_bivariate_caption(data, var1, var2, plot_type),
-            "alt_text": self._generate_bivariate_alt_text(data, var1, var2, plot_type),
+            "caption": self._generate_bivariate_caption(
+                data, var1, var2, plot_type, correlation
+            ),
+            "alt_text": self._generate_bivariate_alt_text(
+                data, var1, var2, plot_type, fit_reg=correlation is not None
+            ),
             "visual_elements": self._extract_bivariate_visual_elements(
-                data, var1, var2, plot_type
+                var1, var2, plot_type, fit_reg=correlation is not None
             ),
         }
 
@@ -465,24 +482,28 @@ class PlotFactory:
         )
 
     def _generate_bivariate_caption(
-        self, data: pd.DataFrame, var1: Variable, var2: Variable, plot_type: str
+        self,
+        data: pd.DataFrame,
+        var1: Variable,
+        var2: Variable,
+        plot_type: str,
+        correlation: float | None,
     ) -> str:
         """Generate descriptive caption for bivariate plots."""
         if plot_type == "scatter":
-            correlation = cast("float", data.corr().iloc[0, 1])
-            if abs(correlation) < 0.3:
-                strength = "weak"
-            elif abs(correlation) < 0.7:
-                strength = "moderate"
-            else:
-                strength = "strong"
+            prefix = f"Scatter plot of {var1.label} and {var2.label} (N={len(data)})."
+            if correlation is None:
+                return f"{prefix} The Pearson correlation is undefined or numerically unreliable."
+            if round(correlation, 2) == 0:
+                relation = "is zero" if correlation == 0 else "rounds to zero"
+                return f"{prefix} The Pearson correlation {relation} (r=0.00)."
 
+            strength = correlation_strength(correlation)
             direction = "positive" if correlation > 0 else "negative"
 
             return (
-                f"Scatter plot showing the relationship between {var1.label} and "
-                f"{var2.label} (N={len(data)}). Shows a {strength} {direction} "
-                f"correlation (r={correlation:.2f}) with regression line."
+                f"{prefix} The correlation is {strength} and {direction} "
+                f"(r={correlation:.2f})."
             )
 
         if plot_type == "boxplot":
@@ -523,13 +544,20 @@ class PlotFactory:
         return f"Chart showing {variable.label.lower()} distribution"
 
     def _generate_bivariate_alt_text(
-        self, data: pd.DataFrame, var1: Variable, var2: Variable, plot_type: str
+        self,
+        data: pd.DataFrame,
+        var1: Variable,
+        var2: Variable,
+        plot_type: str,
+        *,
+        fit_reg: bool,
     ) -> str:
         """Generate accessibility alt-text for bivariate plots."""
         if plot_type == "scatter":
+            line = " with a regression line" if fit_reg else ""
             return (
                 f"Scatter plot with {var1.label} on x-axis and {var2.label} "
-                f"on y-axis, showing {len(data)} data points with regression line."
+                f"on y-axis, showing {len(data)} data points{line}."
             )
         if plot_type == "boxplot":
             n_groups = data[var1.name].nunique()
@@ -575,7 +603,7 @@ class PlotFactory:
         return elements
 
     def _extract_bivariate_visual_elements(
-        self, _data: pd.DataFrame, var1: Variable, var2: Variable, plot_type: str
+        self, var1: Variable, var2: Variable, plot_type: str, *, fit_reg: bool
     ) -> dict:
         """Extract visual elements description for bivariate plots."""
         elements = {
@@ -588,8 +616,11 @@ class PlotFactory:
         }
 
         if plot_type == "scatter":
-            elements["colors"] = ["blue points", "red regression line"]
-            elements["key_features"] = ["data points", "regression line", "trend"]
+            elements["colors"] = ["blue points"]
+            elements["key_features"] = ["data points"]
+            if fit_reg:
+                elements["colors"].append("red regression line")
+                elements["key_features"].extend(["regression line", "trend"])
 
         elif plot_type == "boxplot":
             elements["colors"] = ["Set2 color palette"]
