@@ -494,8 +494,9 @@ class PlotFactory:
             prefix = f"Scatter plot of {var1.label} and {var2.label} (N={len(data)})."
             if correlation is None:
                 return f"{prefix} The Pearson correlation is undefined."
-            if correlation == 0:
-                return f"{prefix} The Pearson correlation is zero (r=0.00)."
+            if round(correlation, 2) == 0:
+                relation = "is zero" if correlation == 0 else "rounds to zero"
+                return f"{prefix} The Pearson correlation {relation} (r=0.00)."
 
             strength = correlation_strength(correlation)
             direction = "positive" if correlation > 0 else "negative"

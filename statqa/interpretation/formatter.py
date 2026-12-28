@@ -159,13 +159,15 @@ class InsightFormatter:
 
         if r == 0:
             description = "have zero Pearson correlation"
+        elif round(r, self.precision) == 0:
+            description = "have a Pearson correlation that rounds to zero"
         else:
             direction = "positive" if r > 0 else "negative"
             description = f"show a {strength} {direction} correlation"
 
         text = (
             f"**{var1}** and **{var2}** {description} "
-            f"(r={r:.{self.precision}f}, p={p:.3f}, N={n:,})"
+            f"(r={r:z.{self.precision}f}, p={p:.3f}, N={n:,})"
         )
 
         if result["pearson"]["significant"]:

@@ -245,13 +245,30 @@ class TestCorrelationProse:
     def test_zero_has_no_direction(self, analyzer):
         frame = pd.DataFrame({"x": [-1, 1, -1, 1] * 10, "y": [-1, -1, 1, 1] * 10})
         result = analyzer.analyze(frame, num("x"), num("y"))
-        assert result["pearson"]["r"] == 0
-        assert result["pearson"]["p_value"] == 1
+        # The exact covariance is zero. Different BLAS implementations can
+        # yield a tiny signed remainder when summing the normalized products.
+        assert result["pearson"]["r"] == pytest.approx(0, abs=np.finfo(float).eps)
+        assert result["pearson"]["p_value"] == pytest.approx(1)
         text = InsightFormatter().format_bivariate(result)
         assert "r=0.00" in text
         assert "p=1.000" in text
         assert "negative" not in text
         assert "positive" not in text
+
+    @pytest.mark.parametrize("sign", [-1, 1])
+    def test_rounding_affects_prose_only(self, analyzer, sign):
+        x = np.array([-1, 1, -1, 1] * 10)
+        y = np.array([-1, -1, 1, 1] * 10) + sign * 0.001 * x
+        result = analyzer.analyze(pd.DataFrame({"x": x, "y": y}), num("x"), num("y"))
+        coarse = InsightFormatter(precision=2).format_bivariate(result)
+        fine = InsightFormatter(precision=4).format_bivariate(result)
+        assert "rounds to zero" in coarse
+        assert "r=0.00" in coarse
+        assert "negative" not in coarse
+        assert "positive" not in coarse
+        direction = "positive" if sign > 0 else "negative"
+        assert direction in fine
+        assert result["pearson"]["r"] == pytest.approx(sign * 0.001 / np.sqrt(1.000001))
 
     def test_nonfinite_input(self, analyzer, linear_data):
         linear_data.loc[0, "x"] = np.inf

@@ -386,8 +386,8 @@ statqa pipeline data.csv codebook.csv --output-dir output/ --enrich --qa --plots
 - **Categorical × Numeric**: t-tests, ANOVA, Cohen's d
 
 If either numeric variable is constant after removing missing pairs, the
-result includes `error` and the number of pairs `n`. An exact zero correlation
-has a coefficient and p-value but no direction.
+result includes `error` and the number of pairs `n`. The prose omits direction when the
+displayed correlation rounds to zero. The numeric result keeps its full precision.
 
 ### Temporal Analysis
 - Trend detection: Mann-Kendall test, linear regression
