@@ -198,6 +198,10 @@ exclude = '\.venv|tests|docs'
 include = ["statqa"]
 typeCheckingMode = "standard"
 
+[tool.uv.sources]
+# Use the upstream fix for GHSA-rr9w-vmjp-9cg9 until PyPI has a patched wheel.
+pillow = { url = "https://github.com/python-pillow/Pillow/archive/f1d7ae17507a9131ee5f7599dd045a6ef4d40e08.tar.gz" }
+
 [tool.uv.build-backend]
 module-name = "statqa"
 module-root = ""
@@ -220,6 +224,7 @@ dev = [
 test = [
     "anthropic>=2.20.0",
     "httpx2>=2.14",
+    "pillow",
     "pytest>=8",
     "pytest-cov>=4.1.0",
     "pytest-mock>=3.12.0",

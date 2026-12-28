@@ -37,6 +37,13 @@ repos:
       - id: debug-statements
       - id: mixed-line-ending
 
+  - repo: https://github.com/lycheeverse/lychee
+    rev: b11605dbfbbf36c665822b03e454b6ddb46b6cf0  # lychee-v0.25.0
+    hooks:
+      - id: lychee
+        args: [LYCHEE_VERSION=0.25.0, --offline, --include-fragments, --no-progress]
+        types_or: [markdown, rst, html]
+
   # Pytest - Run tests before commit (optional but recommended)
   - repo: local
     hooks:

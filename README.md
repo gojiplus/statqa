@@ -385,6 +385,10 @@ statqa pipeline data.csv codebook.csv --output-dir output/ --enrich --qa --plots
 - **Categorical × Categorical**: Chi-square, Cramér's V
 - **Categorical × Numeric**: t-tests, ANOVA, Cohen's d
 
+If either numeric variable is constant after removing missing pairs, the
+result includes `error` and the number of pairs `n`. An exact zero correlation
+has a coefficient and p-value but no direction.
+
 ### Temporal Analysis
 - Trend detection: Mann-Kendall test, linear regression
 - Change point detection
@@ -469,7 +473,7 @@ Contributions are welcome! Please:
 6. Push (`git push origin feature/amazing-feature`)
 7. Open a Pull Request
 
-See [CONTRIBUTING.md](CONTRIBUTING.md) for detailed guidelines.
+See the [contributing guide](docs/contributing.rst) for details.
 
 ## 📄 License
 

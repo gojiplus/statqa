@@ -8,6 +8,7 @@ Analyzes relationships between pairs of variables:
 
 from __future__ import annotations
 
+from math import isfinite
 from typing import Any
 
 import pandas as pd
@@ -16,7 +17,12 @@ from scipy import stats
 from statqa.metadata.schema import Variable
 from statqa.utils.cleaning import blank_missing_codes_frame
 from statqa.utils.logging import get_logger
-from statqa.utils.stats import calculate_effect_size, cramers_v
+from statqa.utils.stats import (
+    calculate_effect_size,
+    correlation_strength,
+    cramers_v,
+    pearson_test,
+)
 
 logger = get_logger(__name__)
 
@@ -109,12 +115,15 @@ class BivariateAnalyzer:
             "n": len(clean_data),
         }
 
-        # Pearson correlation. Read .statistic/.pvalue rather than unpacking:
-        # the tuple form is untyped, so every downstream float() reads as an
-        # error even though the values are floats.
-        pearson = stats.pearsonr(x, y)
-        r_pearson = float(pearson.statistic)
-        p_pearson = float(pearson.pvalue)
+        pearson = pearson_test(x, y)
+        if pearson is None:
+            result["error"] = (
+                f"The Pearson correlation between **{var1.name}** and "
+                f"**{var2.name}** is undefined (N={len(clean_data):,})."
+            )
+            return result
+
+        r_pearson, p_pearson = pearson
         result["pearson"] = {
             "r": r_pearson,
             "p_value": p_pearson,
@@ -126,11 +135,12 @@ class BivariateAnalyzer:
             spearman = stats.spearmanr(x, y)
             r_spearman = float(spearman.statistic)
             p_spearman = float(spearman.pvalue)
-            result["spearman"] = {
-                "rho": r_spearman,
-                "p_value": p_spearman,
-                "significant": bool(p_spearman < self.alpha),
-            }
+            if isfinite(r_spearman) and isfinite(p_spearman):
+                result["spearman"] = {
+                    "rho": r_spearman,
+                    "p_value": p_spearman,
+                    "significant": bool(p_spearman < self.alpha),
+                }
 
         # Effect size (convert r to Cohen's d)
         if abs(r_pearson) > 0.01:  # Avoid division by zero
@@ -144,7 +154,7 @@ class BivariateAnalyzer:
                 logger.debug("Cohen's d conversion from Pearson r failed: %s", exc)
 
         # Strength interpretation
-        result["strength"] = self._interpret_correlation(abs(r_pearson))
+        result["strength"] = correlation_strength(r_pearson)
 
         return result
 
@@ -275,19 +285,6 @@ class BivariateAnalyzer:
             }
 
         return result
-
-    def _interpret_correlation(self, r: float) -> str:
-        """Interpret correlation strength."""
-        r = abs(r)
-        if r < 0.1:
-            return "negligible"
-        if r < 0.3:
-            return "weak"
-        if r < 0.5:
-            return "moderate"
-        if r < 0.7:
-            return "strong"
-        return "very strong"
 
     def _interpret_cohens_d(self, d: float) -> str:
         """Interpret Cohen's d effect size."""

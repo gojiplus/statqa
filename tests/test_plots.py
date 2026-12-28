@@ -216,3 +216,31 @@ class TestFactoryOptions:
 
         assert tuple(fig.get_size_inches()) == (4.0, 3.0)
         assert fig.dpi == 72
+
+
+@pytest.mark.parametrize("constant", [True, False])
+def test_no_direction_for_undefined_or_zero_correlation(factory, constant):
+    x = [1] * 40 if constant else [-1, 1, -1, 1] * 10
+    frame = pd.DataFrame({"x": x, "y": [-1, -1, 1, 1] * 10})
+    fig, meta = factory.plot_bivariate(
+        frame, numeric_var("x"), numeric_var("y"), return_metadata=True
+    )
+    assert "positive" not in meta["caption"]
+    assert "negative" not in meta["caption"]
+    if constant:
+        assert "undefined" in meta["caption"]
+        assert not fig.axes[0].lines
+        assert "regression line" not in str(meta)
+    else:
+        assert "r=0.00" in meta["caption"]
+        assert fig.axes[0].lines
+
+
+def test_scatter_uses_same_strength_as_analysis(factory):
+    frame = pd.DataFrame({"x": [-1, 1, -1, 1] * 10, "y": [-7, -1, 1, 7] * 10})
+    _, meta = factory.plot_bivariate(
+        frame, numeric_var("x"), numeric_var("y"), return_metadata=True
+    )
+    assert "r=0.60" in meta["caption"]
+    assert "strong" in meta["caption"]
+    assert "positive" in meta["caption"]

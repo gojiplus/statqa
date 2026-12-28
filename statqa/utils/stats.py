@@ -14,6 +14,50 @@ FloatArray = np.ndarray[Any, np.dtype[np.floating[Any]]]
 IntArray = np.ndarray[Any, np.dtype[np.integer[Any]]]
 
 
+def pearson_test(x: pd.Series, y: pd.Series) -> tuple[float, float] | None:
+    """Compute Pearson's r and its p-value for a complete pair of columns.
+
+    Args:
+        x: First variable after pairwise deletion.
+        y: Second variable after pairwise deletion.
+
+    Returns:
+        The coefficient and p-value, or None if the test is undefined.
+    """
+    # Check variation on the paired rows. A variable can vary in the full
+    # dataset but be constant wherever the other variable was observed.
+    for values in (x, y):
+        if values.nunique() < 2 or not np.isfinite(values).all():
+            return None
+
+    test = stats.pearsonr(x, y)
+    r, p = float(test.statistic), float(test.pvalue)
+    return (r, p) if np.isfinite(r) and np.isfinite(p) else None
+
+
+def correlation_strength(r: float) -> str:
+    """Label the magnitude of a correlation in analysis and plot captions.
+
+    Args:
+        r: Correlation coefficient.
+
+    Returns:
+        The strength label without direction.
+    """
+    if not np.isfinite(r):
+        return "undefined"
+    r = abs(r)
+    if r < 0.1:
+        return "negligible"
+    if r < 0.3:
+        return "weak"
+    if r < 0.5:
+        return "moderate"
+    if r < 0.7:
+        return "strong"
+    return "very strong"
+
+
 def calculate_effect_size(
     data1: pd.Series | FloatArray | float,
     data2: pd.Series | FloatArray | None = None,

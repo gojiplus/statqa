@@ -14,6 +14,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Correlation summaries and scatterplot captions now distinguish zero
+  correlation from an undefined coefficient. A constant variable among the
+  paired observations previously produced a spurious negative association.
+  Undefined tests no longer produce a significance label or nonfinite JSON
+  values. Captions use the same strength labels as the analysis.
 - The linear trend in `TemporalAnalyzer.analyze_trend` fit the value against
   row position and ignored the time column. With 500 survey respondents per
   wave, a rise of 1 per year came out as 0.014. The slope is now per unit of a
