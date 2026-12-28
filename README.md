@@ -19,7 +19,7 @@
   - Univariate: descriptive statistics, distribution tests, robust estimators
   - Bivariate: correlations, chi-square, group comparisons with effect sizes
   - Temporal: trend detection (Mann-Kendall), change points, year-over-year analysis
-  - Causal: regression with confounding control, sensitivity analysis
+  - Regression: compare slopes with and without selected controls
 - **💬 Natural Language Insights**: Convert statistics to publication-ready text
 - **❓ Multimodal Q/A Generation**: Create CLIP-style visual-text pairs with template-based and LLM-paraphrased questions
 - **🖼️ Rich Visual Metadata**: Captions, alt-text, and visual elements for each plot (colors, annotations, features)
@@ -396,11 +396,21 @@ displayed correlation rounds to zero. The numeric result keeps its full precisio
 - Year-over-year comparisons
 - Seasonal decomposition
 
-### Causal Inference
-- Regression with control variables
-- Confounder identification
-- Sensitivity analysis
-- Treatment effect estimation
+### Regression with selected controls
+
+Use `CausalAnalyzer.analyze_treatment_effect` in Python with numeric variables.
+Encode categories as numeric indicators first, omitting a reference category.
+A numeric 0/1 outcome gives a probability difference per unit of treatment.
+Both fits use the same complete rows and the selected standard error method.
+The confidence level is one minus `significance_level`.
+
+The `sensitivity` comparison reports `coefficient_change` in place of
+`confounding`. The percentage uses the absolute unadjusted slope as its
+denominator. It is unavailable at zero and unstable near zero.
+`identify_confounders` screens for two marginal associations. It now returns
+`associated_with_both`, `not_significant_on_both` and `untested` in place of
+confounder labels. A mediator can pass both tests. Use the study design to
+choose controls before fitting the model.
 
 ## 🔧 Advanced Features
 
@@ -412,7 +422,7 @@ from statqa.metadata import MetadataEnricher
 enricher = MetadataEnricher(provider="openai", api_key="your-key")
 enriched_codebook = enricher.enrich_codebook(codebook)
 
-# LLM infers variable types, suggests relationships, identifies confounders
+# LLM infers variable types, suggests relationships, suggests candidate controls
 ```
 
 ### Multiple Testing Correction

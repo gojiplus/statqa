@@ -333,7 +333,7 @@ Format as a numbered list.
         if "treatment_effect" in result:
             te = result["treatment_effect"]
             lines.append(
-                f"Treatment Effect: β={te['coefficient']:.3f}, p={te['p_value']:.3f}"
+                f"Regression slope: β={te['coefficient']:.3f}, p={te['p_value']:.3f}"
             )
 
         if "mann_kendall" in result:

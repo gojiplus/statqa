@@ -19,7 +19,7 @@ Analysis Pipeline (``statqa/analysis/``)
 - **Univariate**: Descriptive statistics and distribution testing
 - **Bivariate**: Correlations, group comparisons, effect sizes
 - **Temporal**: Trend detection and change point analysis
-- **Causal**: Regression with confounding control
+- **Causal**: Linear regression with selected controls
 
 Q/A Generation (``statqa/qa/``) 
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~

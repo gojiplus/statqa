@@ -8,7 +8,7 @@ Key Features
   - Univariate: descriptive statistics, distribution tests, robust estimators
   - Bivariate: correlations, chi-square, group comparisons with effect sizes
   - Temporal: trend detection (Mann-Kendall), change points, year-over-year analysis
-  - Causal: regression with confounding control, sensitivity analysis
+  - Regression: compare slopes with and without selected controls
 
 - **💬 Natural Language Insights**: Convert statistics to publication-ready text
 - **❓ Multimodal Q/A Generation**: Create CLIP-style visual-text pairs with template-based and LLM-paraphrased questions

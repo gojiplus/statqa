@@ -33,7 +33,7 @@ Time series analysis with trend detection and change point analysis.
 Causal Analysis
 ---------------
 
-Causal inference with confounding control and sensitivity analysis.
+Linear regression and comparison of unadjusted and adjusted slopes.
 
 .. automodule:: statqa.analysis.causal
    :members:

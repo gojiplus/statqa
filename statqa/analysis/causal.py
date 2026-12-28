@@ -1,12 +1,4 @@
-"""Causal analysis with confounding control.
-
-Performs regression analysis with control variables to surface
-associations in causal language:
-- Linear regression with controls
-- Logistic regression for binary outcomes
-- Confounder identification
-- Sensitivity analysis
-"""
+"""Linear associations with and without user-selected controls."""
 
 from __future__ import annotations
 
@@ -40,7 +32,12 @@ class CausalAnalyzer:
             significance_level: Alpha level for hypothesis tests
             min_sample_size: Minimum sample size required
             robust_se: Use heteroskedasticity-robust standard errors
+
+        Raises:
+            ValueError: If the significance level is outside (0, 1).
         """
+        if not 0 < significance_level < 1:
+            raise ValueError("significance_level must be between zero and one")
         self.alpha = significance_level
         self.min_n = min_sample_size
         self.robust_se = robust_se
@@ -68,6 +65,14 @@ class CausalAnalyzer:
         if control_vars:
             var_names.extend([v.name for v in control_vars])
 
+        if len(set(var_names)) != len(var_names) or not data.columns.is_unique:
+            return {"error": "Use distinct columns for treatment, outcome and controls"}
+        if not all(
+            v.is_numeric() for v in [treatment_var, outcome_var, *(control_vars or [])]
+        ):
+            return {
+                "error": "Use numeric variables. Encode categories as separate numeric indicators first."
+            }
         subset = data[var_names].copy()
         subset = self._clean_data(
             subset, [treatment_var, outcome_var] + (control_vars or [])
@@ -87,23 +92,27 @@ class CausalAnalyzer:
             "n": len(subset),
         }
 
-        # Run regression
-        if outcome_var.is_numeric():
-            # Linear regression
-            regression_result = self._linear_regression(
-                subset, treatment_var.name, outcome_var.name, control_vars
-            )
-            result.update(regression_result)
-        else:
-            # Could implement logistic regression for binary outcomes
-            return {"error": "Only numeric outcomes currently supported"}
+        subset = subset.astype(float)
+        if (
+            not np.isfinite(subset.to_numpy()).all()
+            or subset[outcome_var.name].nunique() < 2
+        ):
+            return {"error": "Regression requires finite values and a varying outcome"}
 
-        # Sensitivity analysis if controls provided
+        adjusted = self._linear_regression(
+            subset, treatment_var.name, outcome_var.name, control_vars
+        )
+        if "error" in adjusted:
+            return adjusted
+        result.update(adjusted)
         if control_vars:
-            sensitivity = self._sensitivity_analysis(
-                subset, treatment_var.name, outcome_var.name, control_vars
+            # Both fits use the same complete cases, including the controls.
+            naive = self._linear_regression(
+                subset, treatment_var.name, outcome_var.name, None
             )
-            result["sensitivity"] = sensitivity
+            if "error" in naive:
+                return naive
+            result["sensitivity"] = self._sensitivity_analysis(naive, adjusted)
 
         return result
 
@@ -114,12 +123,10 @@ class CausalAnalyzer:
         outcome_var: Variable,
         potential_confounders: list[Variable],
     ) -> dict[str, Any]:
-        """Identify which variables act as confounders.
+        """Screen candidates for two marginal associations.
 
-        A confounder must:
-        1. Be associated with treatment
-        2. Be associated with outcome
-        3. Not be on causal path between treatment and outcome
+        This cannot distinguish confounders from mediators or establish that
+        adjustment is appropriate. Select controls using the study design.
 
         Args:
             data: DataFrame with variables
@@ -128,27 +135,36 @@ class CausalAnalyzer:
             potential_confounders: List of potential confounders to test
 
         Returns:
-            Confounder identification results as dictionary
+            Variables grouped by the two tests and any untested candidates
         """
         result: dict[str, Any] = {
             "analysis_type": "confounder_identification",
             "treatment": treatment_var.name,
             "outcome": outcome_var.name,
             "tested_variables": [v.name for v in potential_confounders],
-            "confounders": [],
-            "non_confounders": [],
+            "associated_with_both": [],
+            "not_significant_on_both": [],
+            "untested": [],
         }
 
         for var in potential_confounders:
             # Test association with treatment
             from statqa.analysis.bivariate import BivariateAnalyzer
 
-            biv_analyzer = BivariateAnalyzer(significance_level=self.alpha)
+            biv_analyzer = BivariateAnalyzer(
+                significance_level=self.alpha, min_sample_size=self.min_n
+            )
 
             treat_assoc = biv_analyzer.analyze(data, var, treatment_var)
             outcome_assoc = biv_analyzer.analyze(data, var, outcome_var)
 
-            if not treat_assoc or not outcome_assoc:
+            if (
+                not treat_assoc
+                or not outcome_assoc
+                or "error" in treat_assoc
+                or "error" in outcome_assoc
+            ):
+                result["untested"].append(var.name)
                 continue
 
             # Check if significantly associated with both
@@ -156,7 +172,7 @@ class CausalAnalyzer:
             outcome_sig = self._is_significant(outcome_assoc)
 
             if treat_sig and outcome_sig:
-                result["confounders"].append(
+                result["associated_with_both"].append(
                     {
                         "variable": var.name,
                         "label": var.label,
@@ -165,10 +181,10 @@ class CausalAnalyzer:
                     }
                 )
             else:
-                result["non_confounders"].append(
+                result["not_significant_on_both"].append(
                     {
                         "variable": var.name,
-                        "reason": "Not associated with both treatment and outcome",
+                        "reason": "At least one association did not reach the significance threshold",
                     }
                 )
 
@@ -188,8 +204,14 @@ class CausalAnalyzer:
         if control_vars:
             x_vars.extend([v.name for v in control_vars])
 
-        x = data[x_vars]
-        x = sm.add_constant(x)  # Add intercept
+        # A pseudoinverse can yield plausible slopes even when infinitely
+        # many coefficient vectors give the same predictions.
+        x = data[x_vars].copy()
+        x.insert(0, None, 1.0)  # Variable names are strings, so None cannot collide.
+        if len(x) <= x.shape[1] or np.linalg.matrix_rank(x.to_numpy()) < x.shape[1]:
+            return {
+                "error": "Regression requires independent predictors, an intercept and residual degrees of freedom"
+            }
 
         # Fit model
         model = (
@@ -200,7 +222,11 @@ class CausalAnalyzer:
         treatment_coef = model.params[treatment_name]
         treatment_se = model.bse[treatment_name]
         treatment_p = model.pvalues[treatment_name]
-        treatment_ci = model.conf_int().loc[treatment_name]
+        treatment_ci = model.conf_int(alpha=self.alpha).loc[treatment_name]
+        if not np.isfinite(
+            [treatment_coef, treatment_se, treatment_p, *treatment_ci]
+        ).all():
+            return {"error": "Treatment inference is unavailable for this model"}
 
         result = {
             "model": "linear_regression",
@@ -208,6 +234,7 @@ class CausalAnalyzer:
                 "coefficient": float(treatment_coef),
                 "std_error": float(treatment_se),
                 "p_value": float(treatment_p),
+                "confidence_level": 1 - self.alpha,
                 "ci_lower": float(treatment_ci[0]),
                 "ci_upper": float(treatment_ci[1]),
                 "significant": bool(treatment_p < self.alpha),
@@ -241,69 +268,31 @@ class CausalAnalyzer:
         return result
 
     def _sensitivity_analysis(
-        self,
-        data: pd.DataFrame,
-        treatment_name: str,
-        outcome_name: str,
-        control_vars: list[Variable],
+        self, naive: dict[str, Any], adjusted: dict[str, Any]
     ) -> dict[str, Any]:
-        """Perform sensitivity analysis by comparing models with/without controls.
-
-        Args:
-            data: DataFrame
-            treatment_name: Treatment variable name
-            outcome_name: Outcome variable name
-            control_vars: Control variables
-
-        Returns:
-            Sensitivity analysis results as dictionary
-        """
-        # Model without controls
-        y = data[outcome_name]
-        x_no_controls = sm.add_constant(data[[treatment_name]])
-        model_no_controls = sm.OLS(y, x_no_controls).fit()
-
-        # Model with controls
-        x_vars = [treatment_name] + [v.name for v in control_vars]
-        x_with_controls = sm.add_constant(data[x_vars])
-        model_with_controls = sm.OLS(y, x_with_controls).fit()
-
-        # Compare treatment coefficients
-        coef_no_controls = model_no_controls.params[treatment_name]
-        coef_with_controls = model_with_controls.params[treatment_name]
-
-        percent_change = (
-            (coef_with_controls - coef_no_controls) / abs(coef_no_controls) * 100
-            if coef_no_controls != 0
-            else np.nan
-        )
-
+        """Compare the two fitted slopes without attributing a cause."""
+        before = naive["treatment_effect"]
+        after = adjusted["treatment_effect"]
+        delta = after["coefficient"] - before["coefficient"]
+        baseline = before["coefficient"]
+        percent = 100 * (delta / abs(baseline)) if baseline else None
+        if percent is not None and not np.isfinite(percent):
+            percent = None
         return {
-            "naive_effect": {
-                "coefficient": float(coef_no_controls),
-                "p_value": float(model_no_controls.pvalues[treatment_name]),
-            },
-            "adjusted_effect": {
-                "coefficient": float(coef_with_controls),
-                "p_value": float(model_with_controls.pvalues[treatment_name]),
-            },
-            "confounding": {
-                "percent_change": float(percent_change)
-                if not np.isnan(percent_change)
-                else None,
-                "direction": (
-                    "positive" if coef_with_controls > coef_no_controls else "negative"
-                ),
-                "substantial": (
-                    bool(abs(percent_change) > 10)
-                    if not np.isnan(percent_change)
-                    else False
-                ),
+            "naive_effect": {k: before[k] for k in ("coefficient", "p_value")},
+            "adjusted_effect": {k: after[k] for k in ("coefficient", "p_value")},
+            "coefficient_change": {
+                "difference": delta,
+                "percent_change": percent,
+                "direction": "positive"
+                if delta > 0
+                else "negative"
+                if delta < 0
+                else "none",
             },
             "model_comparison": {
-                "r_squared_increase": float(
-                    model_with_controls.rsquared - model_no_controls.rsquared
-                ),
+                "r_squared_increase": adjusted["model_fit"]["r_squared"]
+                - naive["model_fit"]["r_squared"],
             },
         }
 
