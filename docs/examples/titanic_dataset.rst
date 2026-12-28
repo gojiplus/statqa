@@ -1,60 +1,31 @@
-Titanic Dataset Analysis
-========================
+Titanic example
+===============
 
-Survival analysis of Titanic passenger data with categorical and survival outcomes.
-
-Dataset Overview
-----------------
-
-Historic Titanic passenger manifest with survival outcomes:
-
-- **Demographics**: Age, sex, passenger class
-- **Ticket Information**: Fare, cabin, embarkation port
-- **Family**: Number of siblings/spouses, parents/children
-- **Outcome**: Survival (binary)
-
-Analysis Focus
---------------
-
-- **Survival Rates**: By passenger class, sex, age groups
-- **Effect Sizes**: Quantifying factors affecting survival
-- **Missing Data**: Age and cabin information patterns
-- **Causal Inference**: Controlling for confounding factors
-
-Code Example
-------------
+The 400 rows in ``examples/titanic/data.csv`` record survival, class, sex,
+age and fare. The bundled ``run_analysis.py`` produces descriptive and
+pairwise summaries. To compare first and third class at the same age
+and recorded sex, run this separate example from the project root.
 
 .. code-block:: python
 
-   # Causal analysis: Effect of passenger class on survival
+   import pandas as pd
    from statqa.analysis.causal import CausalAnalyzer
-   
-   causal_analyzer = CausalAnalyzer()
-   result = causal_analyzer.analyze(
-       data,
-       treatment_var=codebook.variables['pclass'],
-       outcome_var=codebook.variables['survived'],
-       confounders=['age', 'sex']
+   from statqa.metadata.schema import Variable, VariableType
+
+   data = pd.read_csv("examples/titanic/data.csv")
+   data = data[data.pclass.isin([1, 3])].copy()
+   data["first"] = (data.pclass == 1).astype(int)
+   data["female"] = data.sex.map({"female": 1, "male": 0})
+
+   def numeric(name):
+       return Variable(name=name, label=name, var_type=VariableType.NUMERIC_CONTINUOUS)
+
+   result = CausalAnalyzer().analyze_treatment_effect(
+       data, numeric("first"), numeric("survived"), [numeric("age"), numeric("female")]
    )
-   
-   # Adjusted effect with confidence intervals
-   print(f"Adjusted OR: {result['adjusted_effect']:.2f}")
-   print(f"95% CI: [{result['ci_lower']:.2f}, {result['ci_upper']:.2f}]")
+   estimate = result["treatment_effect"]
+   print(result["n"], estimate["coefficient"], estimate["ci_lower"], estimate["ci_upper"])
 
-Key Findings
-------------
-
-::
-
-   Q: How did passenger class affect survival rates?
-   A: **Survival by Passenger Class**: First class had 62% survival vs 24% for third class. 
-      After adjusting for age and sex, first class passengers had 3.2x higher odds of survival 
-      (95% CI: 2.1-4.8, p<0.001).
-
-Files in Example
-----------------
-
-- ``titanic.csv``: 891 passenger records
-- ``titanic_codebook.txt``: Variable metadata with survival coding
-- ``survival_analysis.py``: Causal inference workflow
-- ``plots/``: Survival curves and demographic breakdowns
+The outcome is coded 0 or 1, so multiply the slope and confidence limits
+by 100 for a difference in percentage points. This comparison assumes
+additive associations and does not establish causation.

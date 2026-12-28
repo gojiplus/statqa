@@ -5,6 +5,7 @@ import pandas as pd
 import pytest
 
 from statqa.analysis.causal import CausalAnalyzer
+from statqa.interpretation.formatter import InsightFormatter
 from tests.factories import categorical_var as cat
 from tests.factories import numeric_var as num
 
@@ -124,3 +125,96 @@ class TestConfounderIdentification:
 
         assert isinstance(result, dict)
         assert result["outcome"] == "y"
+
+
+@pytest.mark.parametrize("robust", [True, False])
+def test_same_inference_in_both_summaries(robust):
+    rng = np.random.default_rng(3)
+    t, z, e = rng.normal(size=(3, 50))
+    data = pd.DataFrame({"t": t, "z": z, "y": 0.7 * t + z + abs(t) * e})
+    analyzer = CausalAnalyzer(significance_level=0.01, robust_se=robust)
+    result = analyzer.analyze_treatment_effect(data, num("t"), num("y"), [num("z")])
+    effect = result["treatment_effect"]
+    assert result["sensitivity"]["adjusted_effect"]["p_value"] == effect["p_value"]
+    naive = analyzer.analyze_treatment_effect(data, num("t"), num("y"))
+    assert (
+        result["sensitivity"]["naive_effect"]["p_value"]
+        == naive["treatment_effect"]["p_value"]
+    )
+    assert "99% CI" in InsightFormatter().format_causal(result)
+    if robust:
+        assert 0.01 < effect["p_value"] < 0.05
+        assert effect["ci_lower"] < 0 < effect["ci_upper"]
+
+
+@pytest.mark.parametrize("case", ["constant", "duplicate", "category", "constant_y"])
+def test_reject_unsupported_models(analyzer, confounded_data, case):
+    data = confounded_data.copy()
+    control = num("z")
+    if case == "constant":
+        data["t"] = 1
+    elif case == "duplicate":
+        data["z"] = 2 * data["t"] + 1
+    elif case == "constant_y":
+        data["y"] = 1
+    else:
+        control = cat("z")
+        data["z"] = np.arange(len(data)) % 3
+    result = analyzer.analyze_treatment_effect(data, num("t"), num("y"), [control])
+    assert "error" in result
+    assert "treatment_effect" not in result
+
+
+def test_mediation_is_not_evidence_of_confounding(analyzer):
+    t = np.repeat([0, 1], 16)
+    m = 2 * t + np.tile([0, 0, 1, 1], 8)
+    data = pd.DataFrame({"t": t, "m": m, "y": 2 * m + np.tile([-1, 1], 16)})
+    args = data, num("t"), num("y"), [num("m")]
+    result = analyzer.analyze_treatment_effect(*args)
+    assert result["sensitivity"]["naive_effect"]["coefficient"] == pytest.approx(4)
+    assert result["treatment_effect"]["coefficient"] == pytest.approx(0)
+    text = InsightFormatter().format_causal(result)
+    assert "confounding" not in text
+    assert "0.00-unit" not in text
+    assert "rounds to zero" in text or "no estimated change" in text
+    screen = analyzer.identify_confounders(*args)
+    assert screen["associated_with_both"][0]["variable"] == "m"
+    assert "confounders" not in screen
+
+
+@pytest.mark.parametrize(
+    ("before", "after", "direction", "percent"),
+    [
+        (0, 0, "none", None),
+        (0, 5, "positive", None),
+        (-2, -2, "none", 0),
+        (-2, -3, "negative", -50),
+    ],
+)
+def test_coefficient_changes(analyzer, before, after, direction, percent):
+    def result(coef):
+        return {
+            "treatment_effect": {"coefficient": coef, "p_value": 0.5},
+            "model_fit": {"r_squared": 0.1},
+        }
+
+    change = analyzer._sensitivity_analysis(result(before), result(after))[
+        "coefficient_change"
+    ]
+    assert change["direction"] == direction
+    assert change["percent_change"] == percent
+
+
+@pytest.mark.parametrize(
+    ("coef", "phrase"),
+    [
+        (0, "no estimated change"),
+        (-0.001, "rounds to zero"),
+        (-2, "2.00-unit decrease"),
+        (None, "No treatment estimate"),
+        (float("nan"), "No treatment estimate"),
+    ],
+)
+def test_effect_description(coef, phrase):
+    te = {"coefficient": coef, "ci_lower": -3, "ci_upper": 1, "p_value": 0.5}
+    assert phrase in InsightFormatter().format_causal({"treatment_effect": te})

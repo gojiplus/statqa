@@ -179,12 +179,12 @@ class QuestionTemplate:
 
         base_questions = [
             {
-                "question": f"What is the effect of {treatment} on {outcome}?",
+                "question": f"What is the association between {treatment} and {outcome}?",
                 "answer": answer,
                 "type": "causal",
             },
             {
-                "question": f"How does {treatment} affect {outcome}?",
+                "question": f"How does {outcome} vary with {treatment}?",
                 "answer": answer,
                 "type": "causal",
             },
@@ -194,7 +194,7 @@ class QuestionTemplate:
             controls_str = ", ".join(controls)
             base_questions.append(
                 {
-                    "question": f"Controlling for {controls_str}, what is the effect of {treatment} on {outcome}?",
+                    "question": f"Controlling for {controls_str}, how is {treatment} associated with {outcome}?",
                     "answer": answer,
                     "type": "causal",
                 }

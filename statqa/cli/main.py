@@ -355,7 +355,7 @@ def analyze(
         "all",
         "--analyses",
         "-a",
-        help="Comma-separated: univariate,bivariate,temporal,causal",
+        help="Comma-separated: univariate,bivariate,temporal",
     ),
     max_bivariate_pairs: int = typer.Option(
         100, "--max-pairs", help="Maximum bivariate pairs"

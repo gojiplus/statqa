@@ -313,47 +313,39 @@ class InsightFormatter:
         # string that only one branch initializes.
         segments: list[str] = []
 
-        if "treatment_effect" in result:
-            te = result["treatment_effect"]
-            coef = te["coefficient"]
-            p = te["p_value"]
-            ci_lower = te["ci_lower"]
-            ci_upper = te["ci_upper"]
-
-            # Careful language for causal claims
-            if controls:
-                effect = f"Controlling for {', '.join(controls)}, **{treatment}** is associated with "
-            else:
-                effect = f"**{treatment}** is associated with "
-
-            effect += (
-                f"a {abs(coef):.{self.precision}f}-unit {'increase' if coef > 0 else 'decrease'} "
-                f"in **{outcome}** "
-            )
-
-            effect += f"(β={coef:.{self.precision}f}, 95% CI=[{ci_lower:.{self.precision}f}, {ci_upper:.{self.precision}f}], p={p:.3f})"
-
-            if te["significant"]:
-                effect += " [statistically significant]"
-            else:
-                effect += " [not statistically significant]"
-
-            segments.append(effect)
-
-        if "model_fit" in result:
-            r2 = result["model_fit"]["adj_r_squared"]
-            segments.append(f"Model explains {r2 * 100:.1f}% of variance")
-
-        if "sensitivity" in result and result["sensitivity"].get("confounding", {}).get(
-            "substantial"
+        te = result.get("treatment_effect")
+        required = ("coefficient", "p_value", "ci_lower", "ci_upper")
+        if not te or not all(
+            te.get(k) is not None and np.isfinite(te[k]) for k in required
         ):
-            segments.append("[Note: Substantial confounding detected]")
+            return f"No treatment estimate available for **{treatment}** and **{outcome}**."
 
-        if not segments:
-            return (
-                f"No causal results available for the effect of "
-                f"**{treatment}** on **{outcome}**."
+        coef = te["coefficient"]
+        p = te["p_value"]
+        level = te.get("confidence_level", 0.95)
+        prefix = f"Controlling for {', '.join(controls)}, a" if controls else "A"
+        if coef == 0:
+            change = "no estimated change"
+        elif round(coef, self.precision) == 0:
+            change = "an estimated change that rounds to zero"
+        else:
+            direction = "increase" if coef > 0 else "decrease"
+            change = f"a {abs(coef):.{self.precision}f}-unit {direction}"
+        p_text = "p<0.001" if p < 0.001 else f"p={p:.3f}"
+        effect = (
+            f"{prefix} one-unit increase in **{treatment}** is associated with {change} "
+            f"in **{outcome}** (β={coef:z.{self.precision}f}, {level * 100:g}% CI="
+            f"[{te['ci_lower']:z.{self.precision}f}, {te['ci_upper']:z.{self.precision}f}], {p_text})"
+        )
+        if "significant" in te:
+            effect += (
+                " [statistically significant]"
+                if te["significant"]
+                else " [not statistically significant]"
             )
+        segments.append(effect)
+        if "model_fit" in result:
+            segments.append(f"Adjusted R² = {result['model_fit']['adj_r_squared']:.3f}")
 
         return ". ".join(segments) + "."
 
