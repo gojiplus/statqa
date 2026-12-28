@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import warnings
 from typing import Any, Literal
 
 import numpy as np
@@ -22,7 +23,7 @@ def pearson_test(x: pd.Series, y: pd.Series) -> tuple[float, float] | None:
         y: Second variable after pairwise deletion.
 
     Returns:
-        The coefficient and p-value, or None if the test is undefined.
+        The coefficient and p-value, or None if the test is undefined or unreliable.
     """
     # Check variation on the paired rows. A variable can vary in the full
     # dataset but be constant wherever the other variable was observed.
@@ -30,7 +31,13 @@ def pearson_test(x: pd.Series, y: pd.Series) -> tuple[float, float] | None:
         if values.nunique() < 2 or not np.isfinite(values).all():
             return None
 
-    test = stats.pearsonr(x, y)
+    # Centering adjacent floats can turn a perfect association into r=0.71.
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", stats.NearConstantInputWarning)
+        try:
+            test = stats.pearsonr(x, y)
+        except stats.NearConstantInputWarning:
+            return None
     r, p = float(test.statistic), float(test.pvalue)
     return (r, p) if np.isfinite(r) and np.isfinite(p) else None
 

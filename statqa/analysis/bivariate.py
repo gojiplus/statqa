@@ -119,7 +119,7 @@ class BivariateAnalyzer:
         if pearson is None:
             result["error"] = (
                 f"The Pearson correlation between **{var1.name}** and "
-                f"**{var2.name}** is undefined (N={len(clean_data):,})."
+                f"**{var2.name}** is undefined or numerically unreliable (N={len(clean_data):,})."
             )
             return result
 

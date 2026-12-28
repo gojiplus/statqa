@@ -244,3 +244,19 @@ def test_scatter_uses_same_strength_as_analysis(factory):
     assert "r=0.60" in meta["caption"]
     assert "strong" in meta["caption"]
     assert "positive" in meta["caption"]
+
+
+def test_nearly_constant_pairs_are_not_interpreted(factory):
+    from statqa.analysis.bivariate import BivariateAnalyzer
+    from statqa.interpretation.formatter import InsightFormatter
+
+    # The two distinct values are adjacent floats. Their mean rounds to an
+    # endpoint, so centering can give r=0.707 instead of the exact 1.
+    frame = pd.DataFrame({"x": [0.3, 0.1 + 0.2] * 20, "y": [0, 1] * 20})
+    x, y = numeric_var("x"), numeric_var("y")
+    result = BivariateAnalyzer().analyze(frame, x, y)
+    assert "unreliable" in InsightFormatter().format_bivariate(result)
+    assert "pearson" not in result
+    fig, meta = factory.plot_bivariate(frame, x, y, return_metadata=True)
+    assert "unreliable" in meta["caption"]
+    assert not fig.axes[0].lines

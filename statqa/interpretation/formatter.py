@@ -151,7 +151,7 @@ class InsightFormatter:
         strength = result.get("strength", "")
 
         # Previously saved results may contain nonfinite values.
-        if not np.isfinite(r) or not np.isfinite(p):
+        if r is None or p is None or not np.isfinite(r) or not np.isfinite(p):
             return (
                 f"The Pearson correlation test for **{var1}** and **{var2}** "
                 f"is undefined (N={n:,})."

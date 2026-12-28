@@ -385,8 +385,9 @@ statqa pipeline data.csv codebook.csv --output-dir output/ --enrich --qa --plots
 - **Categorical × Categorical**: Chi-square, Cramér's V
 - **Categorical × Numeric**: t-tests, ANOVA, Cohen's d
 
-If either numeric variable is constant after removing missing pairs, the
-result includes `error` and the number of pairs `n`. The prose omits direction when the
+If either paired column is constant, contains infinities, or triggers SciPy’s
+near-constant warning, the result includes `error` and the number of pairs `n`.
+StatQA skips both correlation summaries in these cases. The prose omits direction when the
 displayed correlation rounds to zero. The numeric result keeps its full precision.
 
 ### Temporal Analysis

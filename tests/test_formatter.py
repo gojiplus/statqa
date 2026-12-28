@@ -60,7 +60,9 @@ def test_format_temporal_reports_change_without_trend_test(formatter):
     assert "5.00" in text
 
 
-@pytest.mark.parametrize(("r", "p"), [(float("nan"), 0.1), (0.2, float("inf"))])
+@pytest.mark.parametrize(
+    ("r", "p"), [(float("nan"), 0.1), (0.2, float("inf")), (None, 0.1), (0.2, None)]
+)
 def test_nonfinite_stored_correlation_has_no_interpretation(formatter, r, p):
     text = formatter.format_bivariate(
         {
