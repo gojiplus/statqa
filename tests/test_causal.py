@@ -218,3 +218,10 @@ def test_coefficient_changes(analyzer, before, after, direction, percent):
 def test_effect_description(coef, phrase):
     te = {"coefficient": coef, "ci_lower": -3, "ci_upper": 1, "p_value": 0.5}
     assert phrase in InsightFormatter().format_causal({"treatment_effect": te})
+
+
+def test_screen_distinguishes_undefined_from_nonsignificant(analyzer, confounded_data):
+    frame = confounded_data.assign(constant=1)
+    result = analyzer.identify_confounders(frame, num("t"), num("y"), [num("constant")])
+    assert result["untested"] == ["constant"]
+    assert not result["not_significant_on_both"]
