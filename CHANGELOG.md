@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.0] - 2027-01-02
+
+- Require Python 3.14 or later.
+
 ### Changed
 
 - Split test dependencies into the canonical `test` group so shared CI can
