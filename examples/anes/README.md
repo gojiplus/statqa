@@ -188,7 +188,9 @@ trends = temporal_analyzer.analyze_trend(data, time_var, target_var)
 
 # Add causal analysis
 causal_analyzer = CausalAnalyzer()
-effects = causal_analyzer.analyze_treatment_effect(data, treatment, outcome, control_vars=confounders)
+effects = causal_analyzer.analyze_treatment_effect(
+    data, treatment, outcome, control_vars=confounders
+)
 ```
 
 ### Custom Visualizations
