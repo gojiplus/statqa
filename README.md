@@ -151,7 +151,7 @@ qa_pairs = qa_gen.generate_qa_pairs(
 for qa in qa_pairs:
     print(f"Q: {qa['question']}")
     print(f"A: {qa['answer']}")
-    print(f"Plot: {qa['visual']['primary_plot']}")
+    print(f"Plot: {qa['visual']['file']}")
     print(f"Caption: {qa['visual']['caption']}")
     print(f"Provenance: {qa['provenance']}\n")
 ```
@@ -282,7 +282,7 @@ with open("multimodal_qa_dataset.jsonl", "w") as f:
         f.write(json.dumps(qa) + "\n")
 
 # Export in OpenAI fine-tuning format (visual metadata preserved in messages)
-lines = qa_gen.export_qa_dataset([{"qa_pairs": all_qa_pairs}], format="openai")
+lines = qa_gen.export_qa_dataset([{"qa_pairs": all_qa_pairs}], output_format="openai")
 with open("training_data.jsonl", "w") as f:
     f.write("\n".join(lines))
 ```
@@ -424,7 +424,7 @@ reject, corrected_p = correct_multiple_testing(p_values, method="fdr_bh")
 ```python
 from statqa.visualization import PlotFactory
 
-plotter = PlotFactory(style="publication", figsize=(10, 6))
+plotter = PlotFactory(style="whitegrid", figsize=(10, 6))
 fig = plotter.plot_bivariate(data, var1, var2, output_path="plot.png")
 ```
 
