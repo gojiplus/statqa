@@ -60,7 +60,7 @@ We use several tools to maintain code quality:
    pyright
 
    # Docstring linting
-   pydoclint statqa
+   uvx pydoclint statqa
 
 Pull Request Guidelines
 -----------------------

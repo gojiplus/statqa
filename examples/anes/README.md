@@ -184,11 +184,13 @@ from statqa.analysis.causal import CausalAnalyzer
 
 # Add temporal trend analysis
 temporal_analyzer = TemporalAnalyzer()
-trends = temporal_analyzer.analyze(data, time_var, target_var)
+trends = temporal_analyzer.analyze_trend(data, time_var, target_var)
 
 # Add causal analysis
 causal_analyzer = CausalAnalyzer()
-effects = causal_analyzer.analyze(data, treatment, outcome, confounders)
+effects = causal_analyzer.analyze_treatment_effect(
+    data, treatment, outcome, control_vars=confounders
+)
 ```
 
 ### Custom Visualizations
@@ -196,7 +198,7 @@ effects = causal_analyzer.analyze(data, treatment, outcome, confounders)
 ```python
 from statqa.visualization.plots import PlotFactory
 
-plotter = PlotFactory(style="publication", figsize=(10, 6))
+plotter = PlotFactory(style="whitegrid", figsize=(10, 6))
 plotter.plot_temporal(data, time_var, target_var, output_path="trend.png")
 ```
 

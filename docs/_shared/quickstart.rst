@@ -91,6 +91,6 @@ Quick Start
    for qa in qa_pairs:
        print(f"Q: {qa['question']}")
        print(f"A: {qa['answer']}")
-       print(f"Plot: {qa['visual']['primary_plot']}")
+       print(f"Plot: {qa['visual']['file']}")
        print(f"Caption: {qa['visual']['caption']}")
        print(f"Provenance: {qa['provenance']}\n")
