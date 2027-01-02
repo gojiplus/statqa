@@ -1,9 +1,13 @@
 """Tests for univariate analysis."""
 
-import pandas as pd
+from typing import TYPE_CHECKING
 
 from statqa.analysis.univariate import UnivariateAnalyzer
-from statqa.metadata.schema import Variable
+
+if TYPE_CHECKING:
+    import pandas as pd
+
+    from statqa.metadata.schema import Variable
 
 
 def test_numeric_univariate(sample_numeric_data: pd.Series, sample_variable: Variable):

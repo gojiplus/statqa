@@ -6,12 +6,16 @@ otherwise be averaged in with real responses. Every analyzer and plot has to
 replace them with NaN first, so the rule lives here once.
 """
 
-from collections.abc import Iterable
+from typing import TYPE_CHECKING
 
 import numpy as np
-import pandas as pd
 
-from statqa.metadata.schema import Variable
+if TYPE_CHECKING:
+    from collections.abc import Iterable
+
+    import pandas as pd
+
+    from statqa.metadata.schema import Variable
 
 
 def blank_missing_codes(data: pd.Series, variable: Variable) -> pd.Series:

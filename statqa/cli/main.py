@@ -20,7 +20,6 @@ from statqa.analysis.bivariate import BivariateAnalyzer
 from statqa.analysis.univariate import UnivariateAnalyzer
 from statqa.interpretation.formatter import InsightFormatter
 from statqa.metadata.enricher import MetadataEnricher
-from statqa.metadata.parsers.base import BaseParser
 from statqa.metadata.parsers.csv import CSVParser
 from statqa.metadata.parsers.text import TextParser
 
@@ -47,6 +46,7 @@ from statqa.visualization.plots import PlotFactory
 if TYPE_CHECKING:
     import pandas as pd
 
+    from statqa.metadata.parsers.base import BaseParser
     from statqa.metadata.schema import Codebook
 
 #: True only when the parser can actually be constructed.
@@ -68,7 +68,7 @@ def _load_codebook(
     enrich: bool = False,
     llm_provider: Literal["openai", "anthropic"] = "openai",
     api_key: str | None = None,
-) -> "Codebook":
+) -> Codebook:
     """Parse a codebook file, optionally enriching it with an LLM.
 
     Shared by the `parse-codebook` and `pipeline` commands. `pipeline` cannot
@@ -175,8 +175,8 @@ ALL_ANALYSES = ("univariate", "bivariate", "temporal")
 
 
 def _run_analyses(
-    df: "pd.DataFrame",
-    codebook: "Codebook",
+    df: pd.DataFrame,
+    codebook: Codebook,
     output_dir: Path,
     analyses: str,
     max_bivariate_pairs: int,
@@ -281,8 +281,8 @@ def _run_analyses(
 
 
 def _run_temporal(
-    df: "pd.DataFrame",
-    codebook: "Codebook",
+    df: pd.DataFrame,
+    codebook: Codebook,
     formatter: InsightFormatter,
     max_pairs: int,
 ) -> list[dict[str, Any]]:
@@ -491,7 +491,7 @@ def _codebook_from_any(
     enrich: bool = False,
     llm_provider: Literal["openai", "anthropic"] = "openai",
     api_key: str | None = None,
-) -> "Codebook":
+) -> Codebook:
     """Load a codebook given either a raw codebook file or codebook JSON.
 
     `parse-codebook` converts raw to JSON and `analyze` consumes JSON, so a

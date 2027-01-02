@@ -5,20 +5,24 @@ Creates publication-quality plots for insights.
 
 from __future__ import annotations
 
-from pathlib import Path
-from typing import Any, Literal, cast, overload
+from typing import TYPE_CHECKING, Any, Literal, cast, overload
 
 import matplotlib.pyplot as plt
 import pandas as pd
 import seaborn as sns
-from matplotlib.axes import Axes
-from matplotlib.figure import Figure
 
-from statqa.metadata.schema import Variable
 from statqa.utils.cleaning import (
     blank_missing_codes,
     blank_missing_codes_frame,
 )
+
+if TYPE_CHECKING:
+    from pathlib import Path
+
+    from matplotlib.axes import Axes
+    from matplotlib.figure import Figure
+
+    from statqa.metadata.schema import Variable
 
 
 class PlotFactory:

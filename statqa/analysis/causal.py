@@ -10,14 +10,17 @@ associations in causal language:
 
 from __future__ import annotations
 
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import numpy as np
-import pandas as pd
 import statsmodels.api as sm
 
-from statqa.metadata.schema import Variable
 from statqa.utils.cleaning import blank_missing_codes_frame
+
+if TYPE_CHECKING:
+    import pandas as pd
+
+    from statqa.metadata.schema import Variable
 
 
 class CausalAnalyzer:

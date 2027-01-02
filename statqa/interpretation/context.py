@@ -4,9 +4,10 @@ Builds rich context strings that include metadata, statistical results,
 and domain knowledge for use in LLM prompts.
 """
 
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
-from statqa.metadata.schema import Codebook, Variable
+if TYPE_CHECKING:
+    from statqa.metadata.schema import Codebook, Variable
 
 
 class ContextBuilder:
