@@ -73,7 +73,7 @@ def temp_spss_file(sample_spss_data):
         try:
             if temp_path.exists():
                 temp_path.unlink()
-        except (OSError, PermissionError):
+        except OSError, PermissionError:
             # On Windows, file might still be locked, try again
             time.sleep(0.1)
             with contextlib.suppress(OSError, PermissionError):
@@ -104,7 +104,7 @@ def temp_stata_file(sample_spss_data):
         try:
             if temp_path.exists():
                 temp_path.unlink()
-        except (OSError, PermissionError):
+        except OSError, PermissionError:
             # On Windows, file might still be locked, try again
             time.sleep(0.1)
             with contextlib.suppress(OSError, PermissionError):

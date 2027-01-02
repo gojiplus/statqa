@@ -8,15 +8,17 @@ Analyzes relationships between pairs of variables:
 
 from __future__ import annotations
 
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import pandas as pd
 from scipy import stats
 
-from statqa.metadata.schema import Variable
 from statqa.utils.cleaning import blank_missing_codes_frame
 from statqa.utils.logging import get_logger
 from statqa.utils.stats import calculate_effect_size, cramers_v
+
+if TYPE_CHECKING:
+    from statqa.metadata.schema import Variable
 
 logger = get_logger(__name__)
 

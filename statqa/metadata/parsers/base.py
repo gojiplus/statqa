@@ -4,10 +4,12 @@ Defines the abstract interface that all codebook parsers must implement.
 """
 
 from abc import ABC, abstractmethod
-from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from statqa.metadata.schema import Codebook, DataGeneratingProcess, VariableType
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 #: Spellings accepted for a variable type, whatever the codebook format.
 _TYPE_ALIASES: dict[str, VariableType] = {

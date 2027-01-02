@@ -71,7 +71,7 @@ class TextParser(BaseParser):
             try:
                 if path.exists() and path.is_file():
                     return path.read_text(encoding="utf-8")
-            except (OSError, ValueError):
+            except OSError, ValueError:
                 pass
         # Treat as string content
         return str(source)

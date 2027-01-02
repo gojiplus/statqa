@@ -8,15 +8,18 @@ Performs descriptive statistics for single variables including:
 
 from __future__ import annotations
 
-from typing import Any, cast
+from typing import TYPE_CHECKING, Any, cast
 
 import numpy as np
-import pandas as pd
 from scipy import stats
 
-from statqa.metadata.schema import Variable
 from statqa.utils.logging import get_logger
 from statqa.utils.stats import detect_outliers, robust_stats
+
+if TYPE_CHECKING:
+    import pandas as pd
+
+    from statqa.metadata.schema import Variable
 
 logger = get_logger(__name__)
 

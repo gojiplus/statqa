@@ -6,7 +6,7 @@ build-backend = "uv_build"
 name = "statqa"
 description = "Turn a table into plain-language statistical facts and Q&A pairs with provenance, for RAG and LLM training data"
 readme = "README.md"
-requires-python = ">=3.13"
+requires-python = ">=3.14"
 license = "MIT"
 authors = [
     {name = "Gaurav Sood"}
@@ -26,23 +26,23 @@ classifiers = [
     "Intended Audience :: Developers",
     "Operating System :: OS Independent",
     "Programming Language :: Python :: 3",
-    "Programming Language :: Python :: 3.13",
     "Programming Language :: Python :: 3.14",
+    "Programming Language :: Python :: 3.15",
     "Topic :: Scientific/Engineering",
     "Topic :: Scientific/Engineering :: Information Analysis",
     "Typing :: Typed",
 ]
 
 dependencies = [
-    "pandas>=2.2.3",
-    "numpy>=2.1.0",
-    "scipy>=1.14.1",
-    "statsmodels>=0.14.3",
+    "pandas>=2.3.3",
+    "numpy>=2.3.2",
+    "scipy>=1.16.1",
+    "statsmodels>=0.14.5",
     "matplotlib>=3.11.0",
     # 0.13 added `legend` to the categorical plots; on 0.12 it is forwarded to
     # matplotlib and raises.
     "seaborn>=0.13.2",
-    "pydantic>=2.8.0",
+    "pydantic>=2.12.0",
     "typer>=0.26.0",
     "rich>=13.8.0",
     "linkify-it-py>=2.2.1",
@@ -58,7 +58,7 @@ pdf = [
     "pdfplumber>=0.10.1",
 ]
 statistical-formats = [
-    "pyreadstat>=1.3.0",
+    "pyreadstat>=1.3.1",
 ]
 examples = [
     "tqdm>=4.65.0",
@@ -131,7 +131,7 @@ exclude_lines = [
 # Ruff configuration (replaces flake8, isort, etc.)
 [tool.ruff]
 line-length = 88
-target-version = "py313"
+target-version = "py314"
 extend-exclude = ["htmlcov", "data"]
 
 [tool.ruff.lint]
