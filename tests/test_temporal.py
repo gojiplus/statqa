@@ -200,12 +200,13 @@ class TestTrend:
         assert result["linear_trend"]["slope"] == pytest.approx(1.0)
         assert result["linear_trend"]["slope_unit"] == "per day"
 
-    def test_compact_dates_read_from_a_csv_with_a_blank(self, value_var):
+    @pytest.mark.parametrize("missing", [np.nan, np.inf, -np.inf])
+    def test_compact_dates_with_missing_or_infinite_times(self, value_var, missing):
         # read_csv makes 20240131 a float when the column has a missing value.
         date_var = Variable(name="d", label="Date", var_type=VariableType.DATETIME)
         data = pd.DataFrame(
             {
-                "d": [20240131.0, 20240201.0, 20240202.0, np.nan],
+                "d": [20240131.0, 20240201.0, 20240202.0, missing],
                 "v": [1.0, 2.0, 3.0, 4.0],
             }
         )

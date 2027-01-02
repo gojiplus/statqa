@@ -45,7 +45,7 @@ def _time_axis(time: pd.Series, as_dates: bool) -> tuple[np.ndarray, str]:
         # A number in a date variable is a compact date such as 20240131, not
         # nanoseconds. read_csv makes it a float when the column has a blank,
         # so go through integers to drop the ".0".
-        time = time.astype("Int64").astype(str)
+        time = time.where(np.isfinite(time)).astype("Int64").astype("string")
     # utc=True puts offsets that differ, as across a daylight saving change,
     # on one clock.
     stamps = pd.to_datetime(time, utc=True)

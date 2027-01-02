@@ -9,8 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.5.0] - 2027-01-02
 
-- Require Python 3.14 or later.
-
+- Require Python 3.14 or later and build with uv_build using the version in `pyproject.toml`.
 ### Changed
 
 - Split test dependencies into the canonical `test` group so shared CI can

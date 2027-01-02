@@ -469,7 +469,7 @@ Contributions are welcome! Please:
 6. Push (`git push origin feature/amazing-feature`)
 7. Open a Pull Request
 
-See [CONTRIBUTING.md](CONTRIBUTING.md) for detailed guidelines.
+See [the contributing guide](docs/contributing.rst) for detailed guidelines.
 
 ## 📄 License
 
